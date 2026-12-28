@@ -37,3 +37,7 @@ node --test
 
 - Card art: [Vector Playing Cards](https://github.com/notpeter/Vector-Playing-Cards), public domain.
 - Networking: [PeerJS](https://peerjs.com) 1.5.4, MIT License. Its licence text is included in `index.html`. Parties connect through the public PeerJS server.
+
+## License
+
+[MIT](LICENSE). Free to use, change, share and sell, as long as the copyright and license notice stays with it. The credits above keep their own terms.
