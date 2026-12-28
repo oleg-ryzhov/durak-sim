@@ -179,6 +179,12 @@ button{transition:scale .1s}button:active{scale:.93}
 .link,button.link{border:0;padding:6px 2px;font-size:13px;color:inherit;opacity:.85;text-decoration:underline;text-underline-offset:3px}
 main:has(>.menu){overflow-y:auto;justify-content:flex-start}
 .rules{max-height:86vh;overflow-y:auto;text-align:left}.rules p{margin:0;line-height:1.35}.rules b{color:var(--gold)}
+[data-egg]{user-select:none;-webkit-user-select:none}
+#boo{position:fixed;inset:0;z-index:60;overflow:hidden;display:grid;place-items:end center;background:radial-gradient(circle,#d3261b,#4a0505 75%)}
+#boo svg{--w:min(125vw,92vh);width:var(--w);height:calc(var(--w)*1.1);margin:0 -50vw -3vh;animation:boo .28s cubic-bezier(.2,1.6,.4,1) backwards,quake .09s .28s 14 alternate}
+@keyframes boo{from{transform:scale(.05)}}
+@keyframes quake{from{transform:translate(-9px,5px) rotate(-1.5deg) scale(1.03)}to{transform:translate(9px,-5px) rotate(1.5deg) scale(1.08)}}
+@media (prefers-reduced-motion:reduce){#boo svg{animation:none}}
 button:focus-visible,a:focus-visible{outline:3px solid #9fd4ff;outline-offset:2px}
 @media (max-height:780px){.logo{--cw:40px;height:72px}.menu{gap:9px}}
 @media (max-height:600px) and (orientation:portrait){.logo{display:none}}
@@ -587,7 +593,7 @@ function panel(){
   const b=(attr,val,on,label)=>`<button data-${attr}="${val}" class="${on?"on":""}">${label}</button>`;
   const row=(title,buttons)=>`<div><small>${t(title)}</small><div class="row">${buttons}</div></div>`;
   document.documentElement.lang=lang;
-  if(settings=="rules")return $("#panel").innerHTML=`<div class="box rules" role="dialog" aria-label="${t("How to play")}">${(RULES[lang]||RULES.en).map(([a,b])=>`<p><b>${a}.</b> ${b}</p>`).join("")}<button class="go" data-close="1">${t("Close")}</button></div>`;
+  if(settings=="rules")return $("#panel").innerHTML=`<div class="box rules" role="dialog" aria-label="${t("How to play")}">${(RULES[lang]||RULES.en).map(([a,b],i)=>`<p><b${i==1?" data-egg":""}>${a}.</b> ${b}</p>`).join("")}<button class="go" data-close="1">${t("Close")}</button></div>`;
   $("#panel").innerHTML=!settings?"":`<div class="box" role="dialog" aria-label="${t("Settings")}">
     ${row("Card size",`${sizeBtn(size-10,"−")}<b>${size}%</b>${sizeBtn(size+10,"+")}`)}
     ${row("Table",b("theme",0,!round,t("List"))+b("theme",1,round,t("Round table")))}
@@ -648,6 +654,53 @@ function menu(){
   <div class="go2">${tab=="solo"?(saved?go("resume","Continue",saved.players.filter(q=>q.bot!=null).map(q=>avatar(5+q.bot)).join("")):"")+go("solo",saved?"New game":"Start game","",saved?"":"go")
     :tab=="create"?go("create","Create party"):go("join","Join party")}</div>
   <div class="foot"><button class="link" data-rules="1">${t("How to play")}</button>${online?`<a class="link" href="${esc(location.href.split(/[?#]/)[0])}" download="durak.html">${t("Download to play offline")}</a>`:""}</div></div>`;
+}
+// easter egg: 7 taps on "Trump" in the rules within 5 seconds
+let taps=[];
+function egg(){
+  const now=Date.now();
+  taps=[...taps,now].slice(-7);
+  if(taps.length<7||now-taps[0]>5000||$("#boo"))return;
+  taps=[];
+  const e=document.createElement("div");
+  e.id="boo";e.setAttribute("role","img");e.setAttribute("aria-label","Angry cartoon Donald Trump");
+  e.innerHTML=`<svg viewBox="0 0 400 440">
+  <path fill="#16233f" d="M0 440c4-62 52-88 122-104h156c70 16 118 42 122 104z"/>
+  <path fill="#fff" d="M140 326h120l-60 114z"/><path fill="#0d1730" d="M140 322l-34 30 62 88h32zM260 322l34 30-62 88h-32z"/>
+  <path fill="#d1121f" d="M182 350h36l-8 24 14 66h-48l14-66z"/>
+  <path fill="#d9783a" d="M150 290h100v44q-50 40-100 0z"/>
+  <path fill="#e88b48" d="M78 176c-20-8-26 14-18 36 6 18 16 24 26 18zM322 176c20-8 26 14 18 36-6 18-16 24-26 18z"/>
+  <path fill="#f09a55" d="M80 130C82 50 318 50 320 130c4 60 2 112-22 152-22 40-58 62-98 62s-76-22-98-62C78 242 76 190 80 130z"/>
+  <g fill="#ffd2a6"><ellipse cx="143" cy="178" rx="35" ry="20"/><ellipse cx="257" cy="178" rx="35" ry="20"/></g>
+  <g fill="#fff" stroke="#7a3210" stroke-width="3"><path d="M112 172l62 14q-12 18-34 14-20-4-28-28z"/><path d="M288 172l-62 14q12 18 34 14 20-4 28-28z"/></g>
+  <g fill="#2f6fb0"><circle cx="150" cy="188" r="9"/><circle cx="250" cy="188" r="9"/></g><g fill="#111"><circle cx="150" cy="188" r="4.500"/><circle cx="250" cy="188" r="4.500"/></g>
+  <g fill="#f09a55"><path d="M106 160l72 20-2 8-68-14zM294 160l-72 20 2 8 68-14z"/></g>
+  <g fill="#d9a33a" stroke="#a87418" stroke-width="2"><path d="M98 146c24-10 60 4 86 28l-4 12c-28-18-56-26-84-24z"/><path d="M302 146c-24-10-60 4-86 28l4 12c28-18 56-26 84-24z"/></g>
+  <g fill="none" stroke="#a84f1c" stroke-width="4" stroke-linecap="round"><path d="M192 160v18M208 160v18M150 122q50-12 100 0M160 138q40-8 80 0M126 206q14 8 30 4M274 206q-14 8-30 4M150 226q-22 16-28 46M250 226q22 16 28 46"/></g>
+  <path fill="#e0803f" stroke="#a84f1c" stroke-width="3" d="M186 184c-2 18-14 26-14 36 0 12 14 12 28 10 14 2 28 2 28-10 0-10-12-18-14-36"/>
+  <path fill="#5a0a0e" stroke="#c4553f" stroke-width="8" d="M200 242c34-6 58 4 60 26 2 34-26 58-60 58s-62-24-60-58c2-22 26-32 60-26z"/>
+  <path fill="#e2596a" d="M158 300c12-18 72-18 84 0-10 14-24 21-42 21s-32-7-42-21z"/>
+  <path fill="#fff" d="M150 254c30-10 70-10 100 0l-4 16c-30-6-62-6-92 0z"/><path stroke="#c9c9c9" stroke-width="2" d="M170 250v18M190 247v20M210 247v20M230 250v18"/>
+  <path fill="#f4c94f" d="M70 178C44 96 84 26 186 18c40-16 128-6 150 52 12 34 8 74-6 108-8-8-8-26-12-44-8-22-26-28-54-26-62 6-110-14-138-4-26 10-36 40-42 74z"/>
+  <path fill="#ffe08a" d="M74 128C82 66 150 32 232 38c52 4 86 26 92 64-34-34-78-34-118-26C146 88 98 84 74 128z"/>
+  <g fill="none" stroke="#c9952a" stroke-width="4" stroke-linecap="round"><path d="M92 92C130 50 214 40 290 62M100 104c50-32 120-26 190-24M76 160c0-20 4-36 14-48M322 156c2-22-2-36-12-48"/></g>
+  </svg>`;
+  const close=()=>e.remove();
+  e.onclick=close;setTimeout(close,2200);
+  document.body.append(e);
+  if(!sound)return;
+  navigator.vibrate?.([200,60,300]);
+  if(!audio)return;
+  // two rough voices that shoot up and sag, like a yell
+  const at=audio.currentTime,out=audio.createGain();
+  out.gain.setValueAtTime(.0001,at);out.gain.exponentialRampToValueAtTime(.22,at+.04);out.gain.setValueAtTime(.22,at+.9);out.gain.exponentialRampToValueAtTime(.0001,at+1.5);
+  out.connect(audio.destination);
+  [[260,620,300,"sawtooth"],[277,655,290,"square"]].forEach(([a,b,c,type])=>{
+    const o=audio.createOscillator(),wob=audio.createOscillator(),depth=audio.createGain();
+    o.type=type;o.frequency.setValueAtTime(a,at);o.frequency.exponentialRampToValueAtTime(b,at+.15);o.frequency.exponentialRampToValueAtTime(c,at+1.5);
+    wob.frequency.value=31;depth.gain.value=60;wob.connect(depth).connect(o.frequency);
+    o.connect(out);for(const x of[o,wob]){x.start(at);x.stop(at+1.55);}
+  });
 }
 // back to a clean state, whatever was running
 function reset(){
@@ -922,6 +975,7 @@ function send(a){
 }
 $("#panel").onclick=app.onclick=e=>{
   if(e.target.id=="panel"){settings="";return panel();}
+  if("egg"in e.target.dataset)return egg();
   const b=e.target.closest("button");if(!b)return;
   const d=b.dataset;
   if(d.gear||d.close||d.rules){settings=d.gear?"set":d.rules?"rules":"";return panel();}
@@ -988,7 +1042,8 @@ $("#panel").onclick=app.onclick=e=>{
   else if(d.do)send({t:d.do,c:sel});
 };
 addEventListener("keydown",e=>{
-  if(e.key=="Escape"&&settings){settings="";panel();}
+  if(e.key=="Escape"&&$("#boo"))$("#boo").remove();
+  else if(e.key=="Escape"&&settings){settings="";panel();}
   if(e.key=="Enter"&&e.target.tagName=="INPUT")$("[data-do=create],[data-do=join]")?.click();
 });
 addEventListener("pagehide",e=>{if(!e.persisted&&peer)peer.destroy();});
