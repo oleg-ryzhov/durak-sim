@@ -6,7 +6,7 @@ const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const part = id => html.match(new RegExp(`<script id="${id}">([\\s\\S]*?)</script>`))[1];
 const ctx = vm.createContext({ console });
 vm.runInContext(part("engine") + part("bot") + ";globalThis.api={newGame,legal,act,botMove,BOTS,R,U};", ctx);
-const { newGame, legal, act, botMove, BOTS, R } = ctx.api;
+const { newGame, legal, act, botMove, BOTS, R, U } = ctx.api;
 
 const view = (G, i, size) => ({ me: i, legal: legal(G, i), trump: G.trump, deck: G.deck.length, table: G.table, hand: G.hands[i],
   passed: G.passed, def: G.def, taking: G.taking, counts: G.hands.map(h => h.length), size, over: G.over });
@@ -40,4 +40,14 @@ test("others can throw in while the defender is still answering", () => {
   assert.ok(legal(G, 2).cards[13].atk);
   assert.ok(!legal(G, 2).cards[5].atk);
   assert.ok(!legal(G, 2).done);
+});
+
+test("whoever holds the lowest trump goes first", () => {
+  for (let g = 0; g < 300; g++) {
+    const G = newGame(2 + g % 5, "classic", g % 2 ? 36 : 52);
+    const trumps = G.hands.flat().filter(c => U(c) === U(G.trump)).sort((a, b) => R(a) - R(b));
+    if (!trumps.length) { assert.equal(G.first, null); continue; }
+    assert.equal(G.first, trumps[0]);
+    assert.ok(G.hands[G.att].includes(G.first));
+  }
 });

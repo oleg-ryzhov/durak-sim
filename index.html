@@ -161,6 +161,17 @@ button{transition:scale .1s}button:active{scale:.93}
 .link,button.link{border:0;padding:6px 2px;font-size:13px;color:inherit;opacity:.85;text-decoration:underline;text-underline-offset:3px}
 main:has(>.menu){overflow-y:auto;justify-content:flex-start}
 .rules{max-height:86vh;overflow-y:auto;text-align:left}.rules p{margin:0;line-height:1.35}.rules b{color:var(--gold)}
+#intro{position:fixed;inset:0;z-index:8} /* below the corner buttons, so they still work */
+#intro .call{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);display:grid;justify-items:center;gap:8px;width:max-content;max-width:92vw;padding:12px 18px;border-radius:16px;border:2px solid var(--gold);background:#10253af2;box-shadow:0 6px 24px #000a;font-weight:700;animation:call .25s .25s backwards}
+#intro .big{display:flex;align-items:center;justify-content:center;gap:8px;height:64px;padding:0;color:var(--gold);font:700 46px Georgia,serif}
+#intro .big b{min-width:56px;text-align:right}
+#intro .suit{width:46px;height:46px;padding:7px}
+#intro .found .big{height:auto;--cw:min(72px,13dvh)}
+#intro .found{color:var(--gold);font-size:18px}
+@keyframes call{from{opacity:0;scale:.6}}
+.finding .p.att,.finding .p.def{border-color:#0000;background:#0004}
+.finding .role,.finding .status,.finding .acts,.finding .p em{visibility:hidden}
+.finding .p.think{animation:none}.finding .hand .ok{box-shadow:0 2px 5px #0007;transform:none}
 [data-egg]{user-select:none;-webkit-user-select:none}
 #boo{position:fixed;inset:0;z-index:60;overflow:hidden;display:grid;place-items:end center;background:radial-gradient(circle,#d3261b,#4a0505 75%)}
 #boo svg{--w:min(125vw,92vh);width:var(--w);height:calc(var(--w)*1.134);margin:0 -50vw -3vh;animation:boo .28s cubic-bezier(.2,1.6,.4,1) backwards,quake .09s .28s 24 alternate}
@@ -210,12 +221,12 @@ function newGame(n,mode,size=52){
   const deck=[];
   for(let s=0;s<4;s++)for(let r=size==36?6:2;r<=14;r++)deck.push(s*13+r-2);
   for(let i=deck.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[deck[i],deck[j]]=[deck[j],deck[i]];}
-  const G={mode,deck,hands:Array.from({length:n},()=>[]),table:[],passed:[],taking:false,over:false,loser:-1,out:0};
+  const G={mode,deck,hands:Array.from({length:n},()=>[]),table:[],passed:[],taking:false,over:false,loser:-1,out:0,first:null};
   let last;
   for(let k=0;k<6;k++)for(const h of G.hands)h.push(last=deck.pop());
   G.trump=deck.length?deck[0]:last;
   const t=U(G.trump);let low=99;G.att=Math.random()*n|0;
-  G.hands.forEach((h,i)=>h.forEach(c=>{if(U(c)==t&&R(c)<low){low=R(c);G.att=i;}}));
+  G.hands.forEach((h,i)=>h.forEach(c=>{if(U(c)==t&&R(c)<low){low=R(c);G.att=i;G.first=c;}}));
   G.starter=G.att;G.def=nextP(G,G.att);
   return G;
 }
@@ -465,6 +476,7 @@ function doAct(i,a){
   const d=G.def,took=G.taking||a.t=="take",cards=G.table.flatMap(q=>q.d==null?[q.a]:[q.a,q.d]);
   const had=G.deck.length;
   if(!act(G,i,a))return;
+  G.moved=true;introEnd=0;
   if(["atk","def","xfer"].includes(a.t)){cards.push(a.c);pub.known[i].delete(a.c);}
   if(!G.table.length)cards.forEach(c=>took?pub.known[d].add(c):pub.gone.add(c));
   if(had&&!G.deck.length)G.hands.forEach((h,j)=>{if(h.includes(G.trump))pub.known[j].add(G.trump);});
@@ -517,7 +529,7 @@ const RU={"Durak":"Дурак","Your name":"Ваше имя","Player":"Игро�
 "You are taking the cards":"Вы берёте карты","You defend":"Вы отбиваетесь","{0} is taking. Throw in or press Done":"{0} берёт. Подкиньте или нажмите «Готово»",
 "Your attack":"Ваш ход","{0} defends":"Отбивается {0}","Draw, nobody is the durak":"Ничья, дурака нет","You are the durak":"Вы — дурак","{0} is the durak":"{0} — дурак",
 "Transfer":"Перевести","Take cards":"Взять карты","Done":"Готово","Play again":"Играть снова","End game":"Завершить игру","Tap again to end":"Нажмите ещё раз"};
-Object.assign(RU,{"Defend":"Отбивайтесь","Your turn":"Ваш ход","Throw in?":"Подкинете?","Wait":"Ждите","Take":"Взять","takes":"берёт","you take":"берёте","End?":"Выйти?","You":"Вы","Start":"Начать","Rating {0}/5":"Оценка {0}/5","Your level":"Ваш уровень","Waiting":"Ждём","Round table":"Круглый стол","List":"Список","Skin":"Образ","Fast":"Быстро","Normal":"Обычно","Slow":"Медленно","Card size":"Размер карт","Settings":"Настройки","Table":"Стол","Language":"Язык","Bot speed":"Скорость ботов","Close":"Закрыть","Discard pile":"Бито","VS Bots":"Против ботов","Multiplayer":"Мультиплеер","Works offline":"Без интернета","Game":"Игра","Deck":"Колода","Players":"Игроки","Name":"Имя","Code":"Код","Continue":"Продолжить","New game":"Новая игра","Opponents":"Соперники","Bot level":"Уровень","Menu":"Меню","Lobby":"К столу",
+Object.assign(RU,{"Defend":"Отбивайтесь","Your turn":"Ваш ход","Throw in?":"Подкинете?","Wait":"Ждите","Take":"Взять","takes":"берёт","you take":"берёте","End?":"Выйти?","You":"Вы","Start":"Начать","Rating {0}/5":"Оценка {0}/5","Your level":"Ваш уровень","Waiting":"Ждём","Round table":"Круглый стол","List":"Список","Skin":"Образ","Fast":"Быстро","Normal":"Обычно","Slow":"Медленно","Card size":"Размер карт","Settings":"Настройки","Table":"Стол","Language":"Язык","Bot speed":"Скорость ботов","Close":"Закрыть","Discard pile":"Бито","VS Bots":"Против ботов","Multiplayer":"Мультиплеер","Works offline":"Без интернета","Game":"Игра","Deck":"Колода","Players":"Игроки","Name":"Имя","Code":"Код","Lowest trump goes first":"Начинает младший козырь","You go first!":"Вы начинаете!","{0} goes first":"{0} начинает","Nobody has a trump: {0}":"Козырей ни у кого нет: {0}","Continue":"Продолжить","New game":"Новая игра","Opponents":"Соперники","Bot level":"Уровень","Menu":"Меню","Lobby":"К столу",
 "How to play":"Правила","Download":"Скачать","Download to play offline":"Скачать для игры без интернета","Sound":"Звук","On":"Вкл.","Off":"Выкл.","Invite":"Пригласить","Link copied":"Ссылка скопирована","Join my Durak game":"Присоединяйтесь к игре в дурака",
 "You are out, well played!":"Вы вышли, отлично!","You need internet to play with friends. Solo games work offline.":"Для игры с друзьями нужен интернет. С ботами можно играть и без него."});
 const RULES={en:[["Goal","Get rid of all your cards. The last player still holding cards is the durak, the fool."],
@@ -704,7 +716,7 @@ function egg(){
 }
 // back to a clean state, whatever was running
 function reset(){
-  clearTimeout(botTimer);clearTimeout(retryTimer);
+  clearTimeout(botTimer);clearTimeout(retryTimer);stopIntro();introSeen=introEnd=0;
   const p=peer,c=conn;
   if(c?.open)try{c.send({t:"bye"});}catch{}
   if(p)setTimeout(()=>p.destroy(),c?.open?300:0);
@@ -781,6 +793,8 @@ function start(){
   if(players.length>=cfg.min&&players.every(p=>p.on)){
     G=newGame(players.length,cfg.mode,cfg.deck);G.fin=[];G.id=Date.now();
     pub={gone:new Set(),known:players.map(()=>new Set())};
+    if(G.first!=null)pub.known[G.att].add(G.first); // everyone sees this card in the intro
+    introEnd=Date.now()+introTime(G.first,cfg.deck);
   }
 }
 function viewFor(i){
@@ -790,7 +804,7 @@ function viewFor(i){
     skins:players.map(p=>p.bot!=null?5+p.bot:p.skin||0),
     levels:players.map(p=>p.bot==null?0:p.level),skills:players.map(p=>p.skill||0)};
   if(!G)return base;
-  return{...base,game:true,hand:G.hands[i],counts:G.hands.map(h=>h.length),table:G.table,trump:G.trump,deck:G.deck.length,out:G.out,
+  return{...base,game:true,hand:G.hands[i],counts:G.hands.map(h=>h.length),table:G.table,trump:G.trump,deck:G.deck.length,out:G.out,first:G.moved?undefined:G.first,
     att:G.att,def:G.def,taking:G.taking,passed:G.passed,over:G.over,loser:G.loser,legal:L,starter:G.starter,think:thinking,gid:G.id,score:G.over?scoreFor(i):null};
 }
 function push(){
@@ -799,7 +813,7 @@ function push(){
   players.forEach((p,i)=>{if(i&&p.on&&p.conn&&p.conn.open)p.conn.send({t:"view",v:viewFor(i)});});
   V=viewFor(0);draw();
   if(solo&&G)saveGame();
-  if(thinking>=0)botTimer=setTimeout(botStep,throwIn()?(G.taking||G.passed.some(x=>x)?120:500):pace()*(thinking==G.def?1.3:1));
+  if(thinking>=0)botTimer=setTimeout(botStep,Math.max(0,introEnd-Date.now())+(throwIn()?(G.taking||G.passed.some(x=>x)?120:500):pace()*(thinking==G.def?1.3:1)));
 }
 function join(tries=0){
   clearTimeout(retryTimer);
@@ -821,6 +835,46 @@ function join(tries=0){
     conn.on("data",m=>{if(conn!=c)return;if(m.t=="no")return say(m.m);V=m.v;draw();});
     conn.on("close",()=>{if(conn!=c)return;say("Connection to the host lost.");lost=true;draw();});
   });
+}
+// Who goes first: trumps are called out from the lowest up, and whoever holds the first one shows it.
+// Only that card is revealed. Everyone runs it on their own screen; a tap skips it.
+let introEnd=0,intro=null,introSeen=0;
+const introRanks=(c,size)=>{const from=size==36?6:2,to=c==null?14:R(c);return Array.from({length:to-from+1},(_,i)=>from+i);};
+const introTick=n=>Math.min(300,1800/n);
+const introTime=(c,size)=>{const n=introRanks(c,size).length;return 700+n*introTick(n)+2300;}; // deal, count, reveal
+function stopIntro(){
+  if(!intro)return;
+  intro.timers.forEach(clearTimeout);intro.e.remove();intro=null;
+  document.body.classList.remove("finding");
+}
+function startIntro(v){
+  stopIntro();introSeen=v.gid;
+  const e=document.createElement("div"),o=mid(box($(".mid"))),ranks=introRanks(v.first,v.size),tick=introTick(ranks.length);
+  const who=v.att==v.me?t("You go first!"):t("{0} goes first",v.levels[v.att]?t(v.names[v.att]):v.names[v.att]||t("Player"));
+  e.id="intro";e.style.cssText=`--x:${o[0]}px;--y:${o[1]}px`;
+  e.innerHTML=`<div class="call"><div class="big"><b></b><svg class="suit ${U(v.trump)==1||U(v.trump)==2?"red":""}" aria-hidden="true"><use href="#s${U(v.trump)}"/></svg></div><span role="status"></span></div>`;
+  const call=e.firstChild,rank=call.querySelector("b"),text=call.querySelector("span");
+  const timers=[],later=(ms,f)=>timers.push(setTimeout(f,ms));
+  text.textContent=t("Lowest trump goes first");
+  document.body.append(e);document.body.classList.add("finding");
+  intro={e,timers};
+  ranks.forEach((n,i)=>later(700+i*tick,()=>{rank.textContent=RANK[n]||n;rank.animate([{scale:1.7,opacity:.2},{scale:1,opacity:1}],{duration:Math.min(200,tick),easing:"ease-out"});beep([330+i*25],.05,.035);}));
+  later(700+ranks.length*tick,()=>{
+    const seat=box(app.querySelector(`[data-seat="${v.att}"]`));
+    document.body.classList.remove("finding"); // now the attacker and defender may light up
+    text.textContent=v.first==null?t("Nobody has a trump: {0}",who):who;
+    call.classList.add("found");
+    if(v.first!=null&&seat){
+      call.querySelector(".big").innerHTML=card(v.first,"disabled").replace("data-c=","data-show=");
+      const c=call.querySelector(".c"),[x,y]=mid(seat),[a,b]=mid(box(c)),there=`${x-a}px ${y-b}px`;
+      c.animate([{translate:there,scale:.2,rotate:"-25deg"},{translate:"0 0",scale:1.12,rotate:"4deg",offset:.75},{translate:"0 0",scale:1,rotate:"0deg"}],{duration:520,easing:"ease-out"});
+      later(1750,()=>{c.animate([{},{translate:there,scale:.2,opacity:0}],{duration:420,easing:"ease-in",fill:"forwards"});});
+    }
+    app.querySelector(`[data-seat="${v.att}"]`)?.animate([{scale:1},{scale:1.18},{scale:1}],{duration:450,iterations:2});
+    beep([523,659,784],.1,.05);
+  });
+  later(introTime(v.first,v.size)-100,stopIntro);
+  e.onclick=()=>{stopIntro();if(isHost&&introEnd){introEnd=0;push();}};
 }
 let shown=null,screen="";
 const box=e=>e&&e.getBoundingClientRect();
@@ -864,12 +918,12 @@ function animate(old,pv,v){
     if(j!=v.me&&to)for(let k=0;k<Math.min(got,6);k++){const b=document.createElement("span");b.className="back";ghost(b,deck,30,44,to,350+k*90);}
   });
 }
-// Deck and table get one fixed place, sized for a full table of six attacks, so nothing moves
-// while cards are played. Only a different window size, player count or view changes it.
-const SLOTS={2:[0,1,2,3,4,5],3:[1,0,2,4,3,5],6:[2,3,1,4,0,5]}; // which slot the 1st, 2nd... attack takes: middle first
+// The deck gets one fixed place, and the table one fixed place per defender, right next to them.
+// It is sized for a full table of six attacks, so nothing moves while cards are played. Only a
+// different window size, player count or view changes the plan.
 const PX=1.08,PY=1.5,OX=.3,OY=.28; // slot pitch and offset of the beating card, in card widths
 let plan=null;
-function planTable(W,H,taken,max){
+function planTable(W,H,taken,max,goals,me){ // goals: the point each player's cards should lie close to
   const free=(x,y,w,h)=>x>=0&&y>=0&&x+w<=W&&y+h<=H&&!taken.some(([l,t,a,b])=>x<l+a&&l<x+w&&y<t+b&&t<y+h);
   const step=Math.max(6,Math.round(Math.max(W,H)/70)),gap=6;
   const spots=(w,h)=>{const o=[];for(let y=0;y<=H-h;y+=step)for(let x=0;x<=W-w;x+=step){
@@ -880,7 +934,7 @@ function planTable(W,H,taken,max){
     for(let x=0;x<=W-w;x+=step)if(free(x,my,w,h))o.push([x,my]);
     if(free(mx,my,w,h))o.push([mx,my]);return o;};
   const shape=(c,cols,col)=>{
-    const rows=6/cols,d=Math.max(26,Math.min(c*.85,80));
+    const rows=6/cols,d=Math.max(26,Math.min(c*.72,72));
     return{c,cols,col,d,tw:c*(PX*(cols-1)+1+OX),th:c*(PY*(rows-1)+1.45+OY),
       dw:col?d*1.55:d*2.25+8,dh:col?d*2.47+8:d*1.45};
   };
@@ -900,18 +954,25 @@ function planTable(W,H,taken,max){
     if(ok&&(!best||ok.c>best.c+3))best=ok;
   }
   if(!best)return null;
-  // of all places with that size, take the most central one
-  const s=best;let low=Infinity,at=null;
-  for(const[x,y]of s.T){
-    const a=Math.hypot(x+s.tw/2-W/2,y+s.th/2-H/2);
-    if(a>=low)continue;
-    for(const[p,q]of s.D){
-      if(!(p+s.dw+gap<=x||p>=x+s.tw+gap||q+s.dh+gap<=y||q>=y+s.th+gap))continue;
-      const cost=a+.4*Math.hypot(p+s.dw/2-W/2,q+s.dh/2-H/2)+.3*Math.min(Math.abs(p+s.dw/2-x-s.tw/2),Math.abs(q+s.dh/2-y-s.th/2));
-      if(cost<low){low=cost;at=[x,y,p,q];}
+  // take the deck spot that lets the table get closest to every defender, me above all
+  const s=best,clear=([x,y],[p,q])=>p+s.dw+gap<=x||p>=x+s.tw+gap||q+s.dh+gap<=y||q>=y+s.th+gap;
+  const near=goals.map(([gx,gy])=>s.T.map(t=>({t,far:Math.hypot(t[0]+s.tw/2-gx,t[1]+s.th/2-gy)})).sort((a,b)=>a.far-b.far));
+  let low=Infinity,at=null;
+  for(const d of s.D){
+    let cost=.3*Math.hypot(d[0]+s.dw/2-W/2,d[1]+s.dh/2-H/2);
+    const pick=[];
+    for(const[i,list]of near.entries()){
+      const f=cost<low&&list.find(o=>clear(o.t,d));
+      if(!f){cost=Infinity;break;}
+      cost+=f.far*(i==me?4:1);pick.push(f.t);
     }
+    if(cost<low){low=cost;at={deck:d,table:pick};}
   }
-  return{c:s.c,cols:s.cols,col:s.col,d:s.d,at};
+  if(!at)return null;
+  // attacks fill the slots starting with the one closest to the defender
+  const order=goals.map(([gx,gy],i)=>[0,1,2,3,4,5].map(k=>[k,Math.hypot(at.table[i][0]+(k%s.cols*PX+.65)*s.c-gx,at.table[i][1]+((k/s.cols|0)*PY+.86)*s.c-gy)])
+    .sort((a,b)=>Math.abs(a[1]-b[1])<2?a[0]-b[0]:a[1]-b[1]).map(e=>e[0]));
+  return{c:s.c,cols:s.cols,col:s.col,d:s.d,at,order};
 }
 function placeTable(v){
   const tb=$("#table"),area=$(".mid"),deck=$(".deck");
@@ -919,14 +980,16 @@ function placeTable(v){
   const W=area.clientWidth,H=area.clientHeight,o=box(area),key=[W,H,v.counts.length,round,size].join();
   if(plan?.key!=key){
     const taken=[...app.querySelectorAll(round?".ring .p,.top":".top")].map(e=>{const b=box(e);return[b.left-o.left-4,b.top-o.top-4,b.width+8,b.height+8];});
-    plan={key,...planTable(W,H,taken,Math.min(110*size/100,cardWidth()))};
+    // round table: the player's seat; list: my cards lie by my hand, everyone else's by the list
+    const goals=v.counts.map((_,i)=>{const[x,y]=mid(box(!round&&i==v.me?$(".hand"):app.querySelector(`[data-seat="${i}"]`)));return[x-o.left,y-o.top];});
+    plan={key,...planTable(W,H,taken,Math.min(110*size/100,cardWidth()),goals,v.me)};
   }
   if(!plan.at)return;
-  const[x,y,p,q]=plan.at,put=(e,l,t)=>{e.style.left=l+"px";e.style.top=t+"px";};
+  const[x,y]=plan.at.table[v.def],[p,q]=plan.at.deck,put=(e,l,t)=>{e.style.left=l+"px";e.style.top=t+"px";};
   tb.style.setProperty("--cw",plan.c+"px");put(tb,x,y);
   deck.style.setProperty("--cw",plan.d+"px");deck.classList.toggle("col",plan.col);put(deck,p,q);
   tb.querySelectorAll(".pair").forEach((e,k)=>{
-    const slot=SLOTS[plan.cols][k]??k;
+    const slot=plan.order[v.def][k]??k;
     put(e,slot%plan.cols*PX*plan.c,(slot/plan.cols|0)*PY*plan.c);
     e.style.zIndex=slot; // lower and further right lies on top
   });
@@ -946,7 +1009,10 @@ function draw(){
   render();
   if(!V||!app.querySelectorAll)return;
   if(screen!=now){screen=now;app.animate?.([{opacity:0},{opacity:1}],300);}
-  if(V.game){placeTable(V);animate(old,pv,V);sounds(V);}
+  if(V.game){
+    placeTable(V);animate(old,pv,V);sounds(V);
+    if(V.first===undefined)stopIntro();else if(introSeen!=V.gid)startIntro(V);
+  }
   shown=V.game?V:null;
 }
 function render(){
@@ -1049,7 +1115,7 @@ $("#panel").onclick=app.onclick=e=>{
   else if(d.do=="lobby"){
     if(!V.over&&Date.now()-sure>3000){sure=Date.now();draw();return;}
     sure=0;
-    G=null;players=players.filter(p=>p.on);push();
+    G=null;stopIntro();players=players.filter(p=>p.on);push();
   }
   else if(d.speed){speed=+d.speed;try{localStorage.durakSpeed=speed;}catch{}push();panel();}
   else if(d.lvl){players.find(q=>q.bot===+d.for).level=+d.lvl;push();}
