@@ -1,0 +1,7 @@
+[build]
+  # only the page itself is public; the party server is picked up from netlify/server
+  command = "mkdir -p dist && cp index.html sw.js manifest.webmanifest icon-*.png dist/"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
