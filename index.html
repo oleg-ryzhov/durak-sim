@@ -782,6 +782,7 @@ function dial(){
   if(!want)return;
   const s=ws=socket();
   lastWord=Date.now();
+  setTimeout(()=>{if(ws==s&&s.readyState==0)redial(true);},2500*(tries+1)); // now and then one never opens
   s.onopen=()=>{if(ws==s)tell({...want,id:myId,name:myName,skill:suggested(),skin});};
   s.onclose=()=>{if(ws==s)redial();};
   s.onmessage=e=>{
