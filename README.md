@@ -21,6 +21,7 @@ Both variants are included: classic (podkidnoi) and perevodnoi, with 36 or 52 ca
 | `sw.js` | Keeps the hosted page working offline |
 | `manifest.webmanifest`, `icon-*.png` | Let the hosted page be installed as an app |
 | `tests/engine.test.js` | Plays full games between bots and checks that no card is lost |
+| `tests/bots.test.js` | Bots play sensibly: no early trumps, no strange moves, and won endings are won |
 | `tests/party.test.js` | Joining, leaving, a missing host, closing a party and server restarts |
 
 The page has no build step: for solo games, any static host will do. Parties need the server, so to host your own copy with parties, import this repository into Netlify. A downloaded copy plays its parties through the public site; change `SERVER` in `index.html` to use yours.

@@ -297,7 +297,8 @@ function botMove(v,p,lvl,pub){
   if(v.over||v.passed[me])return null;
   const cost=c=>R(c)+(U(c)==T?15:0),rnd=a=>a[Math.random()*a.length|0];
   const min=(a,f)=>a.map(c=>[f(c),c]).sort((x,y)=>x[0]-y[0])[0][1];
-  const err=Math.random()<[.4,.25,.12,.04,0][lvl-1];
+  const err=pub&&Math.random()<[.4,.25,.12,0,0][lvl-1];
+  const sane=lvl>2&&pub?m=>!odd(v,m):()=>true; // look-ahead games pass no "pub" and skip this to stay fast
   const table=v.table.flatMap(q=>q.d==null?[q.a]:[q.a,q.d]);
   const danger=c=>{ // chance that the defender can beat c
     const wins=x=>U(x)==U(c)?R(x)>R(c):U(x)==T;
@@ -312,57 +313,132 @@ function botMove(v,p,lvl,pub){
   const score=c=>cost(c)+Math.random()*p.jit
     -(lvl>1&&U(c)!=T?p.pair*(v.hand.filter(x=>R(x)==R(c)).length-1):0)
     +(lvl>3?(lvl-3)*5*danger(c):0);
+  // trumps win the endgame, so while there are cards to draw nobody attacks with one if anything else will do
+  const hoard=a=>{const b=v.deck&&lvl>1?a.filter(c=>U(c)!=T):a;return b.length||v.table.length?b:a;};
   const open=v.table.map((q,k)=>q.d==null?k:-1).filter(k=>k>=0);
   if(me!=v.def){
-    const atk=v.hand.filter(c=>L.cards[c].atk);
+    const atk=hoard(v.hand.filter(c=>L.cards[c].atk&&sane({t:"atk",c})));
     if(!v.table.length)return atk.length?{t:"atk",c:err?rnd(atk):min(atk,score)}:null;
     if(open.length&&!v.taking)return null;
-    const ok=err?(Math.random()<.5?atk:[]):atk.filter(c=>(late&&lvl>2)||cost(c)<=p.thr);
+    const ok=err?(Math.random()<.5?atk:[]):atk.filter(c=>(late&&lvl>2)||cost(c)<=(v.taking&&lvl>2?Math.min(p.thr,GIVE):p.thr));
     if(ok.length)return{t:"atk",c:err?rnd(ok):min(ok,score)};
     return L.done?{t:"done"}:null;
   }
   if(v.taking||!open.length)return null;
-  const x=v.hand.filter(c=>L.cards[c].xfer);
+  const x=v.hand.filter(c=>L.cards[c].xfer&&sane({t:"xfer",c}));
   if(x.length){
     const c=min(x,cost);
     if(Math.random()<p.xfer&&(cost(c)<=p.take||(late&&lvl>2)))return{t:"xfer",c};
   }
   if(err){
-    const any=v.hand.flatMap(c=>L.cards[c].beat.map(k=>({t:"def",c,k})));
-    return any.length&&Math.random()<.8?rnd(any):{t:"take"};
+    const any=v.hand.flatMap(c=>L.cards[c].beat.map(k=>({t:"def",c,k}))).filter(sane);
+    return any.length&&(Math.random()<.8||!sane({t:"take"}))?rnd(any):{t:"take"};
   }
   const plan=[],used=new Set();let fail=false;
   for(const k of [...open].sort((a,b)=>cost(v.table[b].a)-cost(v.table[a].a))){
     const o=v.hand.filter(c=>!used.has(c)&&L.cards[c].beat.includes(k));
     if(!o.length){fail=true;continue;}
-    const c=min(o,c=>cost(c)-(lvl>3&&table.some(y=>R(y)==R(c))?4:0));
+    const c=min(o,c=>cost(c)-(lvl>2&&table.some(y=>R(y)==R(c))?4:0));
     used.add(c);plan.push({t:"def",c,k});
   }
   // beginners keep beating even when the round is already lost
-  if(!plan.length||(fail&&lvl>2)||(!late&&v.table.length<4&&plan.some(m=>cost(m.c)>p.take)))return{t:"take"};
+  if(!plan.length||(fail&&lvl>2)||(!late&&v.table.length<4&&plan.some(m=>cost(m.c)>p.take||!sane(m))))return{t:"take"};
   return plan[0];
 }
+// Moves that make a person who knows the game ask "why?", even where they happen to work.
+// From level 3 up the bots leave them alone. With no cards left to draw, anything can make sense.
+function odd(v,m){
+  if(!v.deck||m.t=="done")return false;
+  const T=U(v.trump),L=v.legal.cards,trump=c=>U(c)==T,late=v.deck<=2*v.counts.length,r=R(m.c);
+  if(m.t=="atk"){
+    if(v.table.length)return trump(m.c)||r>(v.taking?11:12)+(late?1:0); // no trumps, kings or aces as extras
+    const plain=v.hand.filter(c=>!trump(c)),from=plain.length?plain:v.hand;
+    const more=v.hand.filter(c=>R(c)==r&&!trump(c)).length>1?5:2;
+    return trump(m.c)&&plain.length>0||r>Math.min(...from.map(R))+(trump(m.c)?0:more+(late?2:0)); // open low, or a little higher with a pair
+  }
+  if(m.t=="xfer")return trump(m.c)&&(r>10||v.hand.some(c=>L[c].xfer&&!trump(c)));
+  if(m.t=="take")return v.table.length==1&&v.hand.some(c=>L[c].beat.length&&!trump(c)); // one card, and easy to beat
+  const a=v.table[m.k].a,all=v.hand.filter(c=>L[c].beat.includes(m.k)),same=all.filter(c=>trump(c)==trump(m.c)),low=Math.min(...same.map(R));
+  if(trump(m.c)&&!trump(a)&&(same.length<all.length||(r>10&&R(a)<12&&!late&&v.table.length<4)))return true; // a trump where a plain card does, or a big one on a small card
+  return r>low&&(r>low+4||!v.table.some(q=>R(q.a)==r||(q.d!=null&&R(q.d)==r))); // more than needed, unless it adds no new rank
+}
+const GIVE=11; // the best card worth handing to somebody who is taking anyway
 const throwing=v=>v.me!=v.def&&v.table.length>0; // throw-in choices get a short time limit
-// Levels 4-5 try every legal move on random deals that fit what this seat has seen
-function think(v,p,lvl,pub,max=lvl>4?150:20){
+// Levels 4-5 look ahead: they try their moves on random deals that fit what this seat has seen.
+// The usual move stands unless another one is better by more than luck.
+function think(v,p,lvl,pub,max=lvl>4?150:40){
   const base=botMove(v,p,lvl,pub);
   if(lvl<4||!base)return base;
-  const L=v.legal,moves=[];
+  const L=v.legal,moves=[base];
+  const add=m=>{if((m.t!=base.t||m.c!=base.c||m.k!=base.k)&&!odd(v,m))moves.push(m);};
   for(const c of v.hand){
     const m=L.cards[c];
-    if(m.atk)moves.push({t:"atk",c});
-    if(m.xfer)moves.push({t:"xfer",c});
-    m.beat.forEach(k=>moves.push({t:"def",c,k}));
+    if(m.atk)add({t:"atk",c});
+    if(m.xfer)add({t:"xfer",c});
+    m.beat.forEach(k=>add({t:"def",c,k}));
   }
-  if(L.take)moves.push({t:"take"});
-  if(L.done)moves.push({t:"done"});
+  if(L.take)add({t:"take"});
+  if(L.done)add({t:"done"});
   if(moves.length<2)return base;
-  const sum=moves.map(m=>m.t==base.t&&m.c==base.c?.5:0),end=Date.now()+(throwing(v)?120:lvl>4?900:250);
-  for(let n=0;n<max&&(n<6||Date.now()<end);n++){
-    const D=deal(v,pub);
-    moves.forEach((m,i)=>sum[i]+=rollout(D,v,m));
+  if(!v.deck&&v.counts.filter(n=>n).length==2){const m=solve(v,pub,moves,lvl>4?20000:3000);if(m)return m;}
+  const sum=moves.map(()=>0),sq=moves.map(()=>0),end=Date.now()+(throwing(v)?120:lvl>4?900:250);
+  let n=0;
+  for(;n<max&&(n<8||Date.now()<end);n++){
+    const D=deal(v,pub),r=moves.map(m=>rollout(D,v,m));
+    r.forEach((x,i)=>{sum[i]+=x-r[0];sq[i]+=(x-r[0])**2;});
   }
-  return moves[sum.indexOf(Math.max(...sum))];
+  let best=0,top=0;
+  sum.forEach((x,i)=>{
+    const mean=x/n,se=Math.sqrt(Math.max(1e-9,sq[i]/n-mean*mean)/n);
+    if(i&&mean-SURE*se>top){top=mean-SURE*se;best=i;}
+  });
+  return moves[best];
+}
+const SURE=1;
+// Two players and an empty deck: every card is known, so this plays the ending out exactly.
+// It lists every position that can follow, then works back from the finished games.
+// Gives up (null) when there are too many.
+function solve(v,pub,moves,limit){
+  const me=v.me,seen=new Map(),all=[];
+  const copy=G=>({...G,passed:[...G.passed],table:G.table.map(q=>({...q})),hands:G.hands.map(h=>[...h]),deck:[]});
+  const add=G=>{
+    const key=G.att+"/"+G.def+"/"+G.taking+"/"+G.table.map(q=>q.a+"-"+q.d).sort()+"/"+G.hands.map(h=>[...h].sort()).join("/");
+    let n=seen.get(key);
+    if(!n)seen.set(key,n={G,next:[],when:0,x:G.over?G.loser<0?.5:G.loser==me?0:1:-1}),all.push(n); // x: 1 I get out, 0 I am the durak
+    return n;
+  };
+  const root={mode:v.mode,trump:v.trump,att:v.att,def:v.def,starter:v.starter,taking:v.taking,over:false,loser:-1,out:0,
+    passed:[...v.passed],table:v.table,hands:deal(v,pub).hands,deck:[]};
+  const first=moves.map(m=>{const N=copy(root);return act(N,me,m)?add(N):null;});
+  for(let k=0;k<all.length;k++){
+    if(all.length>limit)return null;
+    const n=all[k],G=n.G;
+    if(G.over)continue;
+    const i=open(G)&&!G.taking?G.def:G.hands.findIndex((h,j)=>h.length&&j!=G.def),L=legal(G,i);
+    const go=m=>{const N=copy(G);if(act(N,i,m))n.next.push(add(N));};
+    n.mine=i==me;
+    for(const c of G.hands[i]){
+      const m=L.cards[c];
+      m.beat.forEach(k=>go({t:"def",c,k}));
+      if(m.xfer)go({t:"xfer",c});
+      if(m.atk)go({t:"atk",c});
+    }
+    if(L.take)go({t:"take"});
+    if(L.done)go({t:"done"});
+  }
+  let todo=all.filter(n=>n.x<0);
+  for(let turn=1,more=true;more;turn++){
+    const known=todo.filter(n=>{
+      const win=n.mine?1:0;
+      n.to=n.next.some(k=>k.x==win)?win:n.next.length&&n.next.every(k=>k.x==1-win)?1-win:-1;
+      return n.to>=0;
+    });
+    known.forEach(n=>{n.x=n.to;n.when=turn;});
+    more=known.length>0;todo=todo.filter(n=>n.x<0);
+  }
+  // the quickest win, else a way to stay in, else the longest way down
+  const worth=n=>!n?-9:n.x==1?2-n.when/1e4:n.x==0?n.when/1e4:1;
+  return moves[first.map(worth).reduce((b,x,i,a)=>x>a[b]?i:b,0)];
 }
 function deal(v,pub){
   const seen=new Set([...v.hand,...v.table.flatMap(q=>q.d==null?[q.a]:[q.a,q.d]),...pub.gone,...pub.known.flatMap(k=>[...k])]);
@@ -416,7 +492,7 @@ function doAct(i,a){
 function botStep(){
   const q=players[thinking];
   if(!q||!G)return;
-  const a=think(viewFor(thinking),BOTS[q.bot??2],q.level||3,pub,q.level>4?rollouts:20);
+  const a=think(viewFor(thinking),BOTS[q.bot??2],q.level||3,pub,q.level>4?rollouts:Math.min(rollouts,40));
   const play=()=>{if(a)doAct(thinking,a);push();};
   // passing, and anything after "take", happens at once; a normal throw-in keeps the usual pace
   if(throwIn()&&!G.taking&&a&&a.t=="atk")botTimer=setTimeout(play,pace());else play();

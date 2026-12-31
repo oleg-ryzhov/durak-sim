@@ -12,7 +12,7 @@ const EMPTY = 5 * MIN; // a party with no connections leaves memory after this; 
 export function parties(html, { load, save, log = console.error }) {
   const part = id => html.match(new RegExp(`<script id="${id}">([\\s\\S]*?)</script>`))[1];
   const newRoom = vm.runInThisContext(`(function(push){${part("engine")}${part("bot")}${part("room")}
-    rollouts=40; // one server plays every party's bots, so they think a little shorter here
+    rollouts=70; // one server plays every party's bots, so they think a little shorter here
     return{nextMove,start,doAct,viewFor,leader,pack,unpack,AWAY,LEAD,BOTS,stop(){clearTimeout(botTimer);},
       get G(){return G},set G(x){G=x},get players(){return players},set players(x){players=x},
       get cfg(){return cfg},set cfg(x){cfg=x},get code(){return code},set code(x){code=x},set speed(x){speed=x}};
